@@ -105,12 +105,12 @@ const (
 )
 
 // IsReply reports whether a server packet answers a request on the connection
-// that made it. A reply that a connection did not acknowledge is not delivered
-// again on the next one: whoever was waiting for it has given up, and the
-// request can be made again.
+// that made it, and can be dropped if that connection never acknowledged it.
+// CtrlDirectAck is deliberately not in this set: opening a chat can span a
+// pause/reconnect, so its reply must survive to the next connection.
 func IsReply(msgType uint8) bool {
 	switch msgType {
-	case CtrlDirectAck, CtrlConvInfoAck, CtrlUploadAck, CtrlDownloadAck, CtrlUserLookupAck,
+	case CtrlConvInfoAck, CtrlUploadAck, CtrlDownloadAck, CtrlUserLookupAck,
 		CtrlGroupChangeReject, CtrlGroupHints, CtrlMyGroups, CtrlMsgAccepted, CtrlError:
 		return true
 	}

@@ -115,18 +115,53 @@ func TestUnacknowledgedPacketsAreSentAgain(t *testing.T) {
 	expectNo(t, bob.conn, common.MsgText, 300*time.Millisecond)
 }
 
-// A reply belongs to the connection that asked; the next one does not get it.
-func TestAnUnacknowledgedReplyIsNotSentAgain(t *testing.T) {
+// A DirectAck may be in flight while an app is backgrounded; if that
+// connection never acknowledged it, the next one still gets it.
+func TestAnUnacknowledgedDirectAckIsSentAgain(t *testing.T) {
 	srv, addr := startServer(t)
 	newUser(t, addr, "alice", 1)
 	bob := newUser(t, addr, "bob", 2)
-	openDM(t, bob.conn, "alice") // a CtrlDirectAck, read and not acknowledged
+	convID, _ := openDM(t, bob.conn, "alice") // read, not acknowledged
 	dropConn(t, srv, bob)
-	if n := queueRows(t, srv.store); n != 0 {
-		t.Fatalf("%d rows after a reply went unacknowledged", n)
+	if n := queueRows(t, srv.store); n != 1 {
+		t.Fatalf("%d rows after an unacknowledged direct ack, want 1", n)
 	}
 	relogin(t, addr, bob)
+	ack := readUntil(t, bob.conn, common.CtrlDirectAck, 3*time.Second)
+	if len(ack.Body) < common.IDSize {
+		t.Fatalf("direct ack body too short: %d", len(ack.Body))
+	}
+	var got [common.IDSize]byte
+	copy(got[:], ack.Body[:common.IDSize])
+	if got != convID {
+		t.Fatalf("direct ack conversation: got %x want %x", got, convID)
+	}
+	acknowledge(t, srv, bob)
+	if n := queueRows(t, srv.store); n != 0 {
+		t.Fatalf("%d rows after acknowledging the replayed direct ack", n)
+	}
+	dropConn(t, srv, bob)
+	relogin(t, addr, bob)
 	expectNo(t, bob.conn, common.CtrlDirectAck, 300*time.Millisecond)
+}
+
+// Other request replies are still connection-scoped: if that connection never
+// acknowledged one, the next connection does not get it.
+func TestAnUnacknowledgedConvInfoReplyIsNotSentAgain(t *testing.T) {
+	srv, addr := startServer(t)
+	newUser(t, addr, "alice", 1)
+	bob := newUser(t, addr, "bob", 2)
+	convID, _ := openDM(t, bob.conn, "alice")
+	acknowledge(t, srv, bob) // clear the direct-ack row first
+
+	convInfoRq(t, bob.conn, convID)
+	_ = readUntil(t, bob.conn, common.CtrlConvInfoAck, 3*time.Second)
+	dropConn(t, srv, bob)
+	if n := queueRows(t, srv.store); n != 0 {
+		t.Fatalf("%d rows after an unacknowledged conv-info reply", n)
+	}
+	relogin(t, addr, bob)
+	expectNo(t, bob.conn, common.CtrlConvInfoAck, 300*time.Millisecond)
 }
 
 // A device that comes back before the server has noticed its old connection
