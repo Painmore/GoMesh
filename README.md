@@ -815,8 +815,10 @@ grows, so the header carries no sequence numbers.
   acknowledges after a quiet 250 ms, every 64 packets, and before it disconnects on purpose.
 - **When a connection ends,** whatever it wrote but had not had acknowledged goes back on
   the device's queue, ahead of what it had not written yet.
-- **Replies are the exception:** answers to a request (a `CtrlDirectAck`, `CtrlUploadAck`
-  and the like) meant something only to the connection that asked, so they are dropped.
+- **Most request replies are the exception:** answers such as `CtrlUploadAck` and
+  `CtrlConvInfoAck` meant something only to the connection that asked, so they are dropped.
+  `CtrlDirectAck` is kept and redelivered, so an `OpenChat` in flight across a pause or
+  reconnect can still complete.
 - **Backpressure:** at 1,024 unacknowledged packets the server stops writing to that
   connection until an acknowledgement comes, and closes it if none comes within a minute.
 - **A device that reconnects before its old connection is noticed gone:** the new

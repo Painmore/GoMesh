@@ -62,6 +62,40 @@ func TestChatRecordsKeepPreviewAndUnread(t *testing.T) {
 	}
 }
 
+// A system line keeps its chat's preview and unread count, and does not move
+// that chat ahead of one with a newer user message.
+func TestSystemLinesDoNotReorderChatsByPreviewTime(t *testing.T) {
+	h, dir := testHistory(t)
+	a, err := historyFor(h, newMemVault(), filepath.Join(dir, mediaDirName), [16]byte{1}, "alice", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := [16]byte{1}
+	newer := [16]byte{2}
+	add := func(conv [16]byte, m HistoryMessage) {
+		t.Helper()
+		if _, err := a.append(conv, directPrefix+"bob", false, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	add(old, HistoryMessage{Text: "old preview", Time: time.Unix(1, 0)})
+	add(newer, HistoryMessage{Text: "new preview", Time: time.Unix(2, 0)})
+	convs, err := a.conversations()
+	if err != nil || len(convs) != 2 || convs[0].ConvID != newer {
+		t.Fatalf("before a system line: %+v %v", convs, err)
+	}
+
+	add(old, HistoryMessage{System: true, Text: "bob changed devices", Time: time.Unix(3, 0)})
+	convs, err = a.conversations()
+	if err != nil || len(convs) != 2 {
+		t.Fatalf("after a system line: %+v %v", convs, err)
+	}
+	if convs[0].ConvID != newer || convs[0].Preview != "new preview" || convs[1].ConvID != old || convs[1].Preview != "old preview" {
+		t.Fatalf("a system line reordered chats or changed previews: %+v", convs)
+	}
+}
+
 // Rows and records written before previews and system lines existed still open,
 // and pick up the new fields from the next message on.
 func TestOlderHistoryRowsStillOpen(t *testing.T) {

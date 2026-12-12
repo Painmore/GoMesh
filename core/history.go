@@ -401,7 +401,10 @@ func (a *accountHistory) append(convID [16]byte, name string, isGroup bool, m Hi
 	if err != nil {
 		return 0, err
 	}
-	rec.Account, rec.ConvID, rec.Name, rec.IsGroup, rec.Last, rec.LastTime = a.account, convID, name, isGroup, seq, m.Time
+	rec.Account, rec.ConvID, rec.Name, rec.IsGroup, rec.Last = a.account, convID, name, isGroup, seq
+	if !m.System || rec.LastTime.IsZero() {
+		rec.LastTime = m.Time
+	}
 	if m.Status == StatusQueued {
 		rec.Queued = append(rec.Queued, seq)
 	}

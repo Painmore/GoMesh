@@ -1278,10 +1278,11 @@ lifecycle, deployment, polish, and the carry-overs.
 - **On EC2:** the run itself, and real Supabase.
 - **On a real iPhone:** a real device, and real Face ID.
 - **On the Mac:** a real Touch ID or password prompt, and a look at its screens.
-- **A reply sent while a device was away is dropped.** For example, a DirectAck for an
-  `OpenChat` that was in flight when the app paused. The request fails and can be made
-  again.
-- **System lines move a chat to the top** without changing its preview (Phase 6 design).
+
+**Fixed in follow-up (2026-12-12):**
+- A `CtrlDirectAck` that was in flight when a device disconnected is now re-delivered on
+  the next connection, so `OpenChat` can complete after a pause/reconnect.
+- System lines no longer move a chat to the top when they do not change its preview.
 
 ---
 
